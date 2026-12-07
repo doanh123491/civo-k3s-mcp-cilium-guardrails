@@ -1,0 +1,14 @@
+{
+  "name": "civo-k3s-mcp-cilium-guardrails",
+  "version": "1.0.0",
+  "description": "Hardened zero-dependency Streamable HTTP MCP server and Cilium egress guardrail manifests for Civo Kubernetes (K3s).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test"
+  }
+}

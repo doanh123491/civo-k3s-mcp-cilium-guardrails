@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-default-deny-egress
+  namespace: mcp-tools
+spec:
+  podSelector:
+    matchLabels:
+      app: mcp-server
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow MCP clients inside the cluster to reach port 8080.
+    # Tighten namespaceSelector/podSelector to a specific agent namespace in production.
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080
+  # Empty egress list enforces default-deny for all outbound traffic at L3/L4.
+  # CiliumNetworkPolicy (04-cilium-l7-egress.yaml) composes additively to open
+  # only DNS visibility and explicitly allowlisted destinations.
+  egress: []

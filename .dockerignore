@@ -1,0 +1,10 @@
+.git
+.gitignore
+.gitattributes
+README.md
+LICENSE
+test/
+manifests/
+scripts/
+bench-results/
+*.log

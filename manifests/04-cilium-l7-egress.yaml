@@ -1,0 +1,65 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mcp-cilium-l7-egress
+  namespace: mcp-tools
+spec:
+  description: >-
+    Default-deny egress guardrail for self-hosted MCP tool server:
+    explicitly blocks cloud metadata, RFC1918 private networks, and the
+    Kubernetes API server while allowing DNS visibility and api.github.com only.
+  endpointSelector:
+    matchLabels:
+      app: mcp-server
+
+  # Explicit deny rules always take precedence over allow rules, preventing
+  # DNS-rebinding bypasses to IMDS, RFC1918 networks, or the K8s API server.
+  # Note: Cilium toCIDR rules apply to external/CIDR identities and do not block
+  # cluster-managed CoreDNS pod endpoints selected via toEndpoints below.
+  egressDeny:
+    - toCIDR:
+        - 169.254.169.254/32
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+    - toEntities:
+        - kube-apiserver
+
+  egress:
+    # 1. CoreDNS visibility on UDP/TCP 53 so Cilium's DNS proxy can populate
+    #    FQDN-to-IP mappings for toFQDNs rules below.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+
+    # 2. L7 HTTP GET-only guardrail via Cilium's Envoy proxy on plaintext port 80.
+    #    POST/PUT/DELETE requests receive HTTP 403 Access denied at L7.
+    - toFQDNs:
+        - matchName: "api.github.com"
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+          rules:
+            http:
+              - method: "GET"
+
+    # 3. L4 FQDN-pinned TLS egress to api.github.com on TCP 443.
+    #    Note: Applying L7 HTTP rules on port 443 requires Cilium TLS origination
+    #    with SDS/CA secrets; do not attach cleartext rules.http directly to 443.
+    - toFQDNs:
+        - matchName: "api.github.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
